@@ -107,6 +107,47 @@ class MediaFiles(private val context: Context) {
         ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }
 
+    /** Stickers you made from photos, newest first, kept until you delete them. */
+    val stickersDir: File get() = File(context.filesDir, "stickers").apply { mkdirs() }
+
+    fun myStickers(): List<File> = stickersDir.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
+
+    /** Makes a sticker from a photo: the middle square, sized like the stickers in other apps. */
+    suspend fun makeSticker(uri: Uri): File = withContext(Dispatchers.IO) {
+        val bitmap = decodeSampled(uri, STICKER_PX * 2) ?: throw MediaException("That photo couldn't be opened")
+        val upright = rotateFromExif(uri, bitmap)
+        val side = minOf(upright.width, upright.height)
+        val square = Bitmap.createBitmap(upright, (upright.width - side) / 2, (upright.height - side) / 2, side, side)
+        val scaled = if (side > STICKER_PX) Bitmap.createScaledBitmap(square, STICKER_PX, STICKER_PX, true) else square
+        File(stickersDir, "${UUID.randomUUID()}.jpg").also { f ->
+            f.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        }
+    }
+
+    /** Keeps a sticker someone sent you, so you can send it too. */
+    suspend fun keepSticker(path: String): File = withContext(Dispatchers.IO) {
+        File(path).copyTo(File(stickersDir, "${UUID.randomUUID()}.jpg"))
+    }
+
+    /** A copy of one of your stickers, ready to send like a photo. */
+    suspend fun prepareSticker(sticker: File): PreparedMedia = withContext(Dispatchers.IO) {
+        val file = newFile("jpg")
+        sticker.copyTo(file)
+        val bitmap = BitmapFactory.decodeFile(file.path) ?: throw MediaException("That sticker couldn't be opened")
+        PreparedMedia(
+            file,
+            Attachment(
+                kind = AttachmentKind.image,
+                mime = "image/jpeg",
+                size = file.length(),
+                width = bitmap.width,
+                height = bitmap.height,
+                thumb = thumbnail(bitmap),
+                sticker = true,
+            ),
+        )
+    }
+
     /** Where a downloaded profile photo is cached. Photo ids never change content. */
     fun avatarFile(id: String) = File(File(context.cacheDir, "avatars").apply { mkdirs() }, "$id.jpg")
 
@@ -123,9 +164,10 @@ class MediaFiles(private val context: Context) {
         AttachmentKind.file -> a.name?.substringAfterLast('.', "bin")?.take(8) ?: "bin"
     }
 
-    /** Deletes every media file (log out). */
+    /** Deletes every media file and sticker (log out). */
     fun clear() {
         dir.listFiles()?.forEach { it.delete() }
+        stickersDir.listFiles()?.forEach { it.delete() }
     }
 
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
@@ -229,5 +271,6 @@ class MediaFiles(private val context: Context) {
         const val MAX_FILE_BYTES = 16L * 1024 * 1024
         private const val MAX_PHOTO_PX = 1600
         private const val AVATAR_PX = 640
+        private const val STICKER_PX = 512
     }
 }

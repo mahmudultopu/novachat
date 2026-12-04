@@ -125,6 +125,8 @@ data class ChatMessage(
     /** A poll, and who picked which options (by user ID, option indexes). */
     val poll: Poll? = null,
     val votes: Map<String, List<Int>> = emptyMap(),
+    /** One of the stickers built into NovaChat, such as "nova/thanks". */
+    val sticker: String? = null,
 ) {
     val ref: MessageRef get() = MessageRef(senderId, clientId)
 
@@ -285,6 +287,8 @@ data class MessageContent(
     /** A poll, and a vote in one: the voter's whole choice, replacing any earlier vote. */
     val poll: Poll? = null,
     val vote: PollVote? = null,
+    /** A sticker built into the app, by ID ("nova/thanks"); stickers made from photos are image attachments. */
+    val sticker: String? = null,
     /** Disappearing messages: this message vanishes this many seconds after it was sent. */
     @SerialName("expire_s") val expireSec: Int? = null,
     /** "I set disappearing messages to this many seconds" (0 is off), shown as a line in the chat. */
@@ -439,6 +443,8 @@ data class Attachment(
     @SerialName("duration_ms") val durationMs: Long? = null,
     /** A tiny blurred JPEG (base64) shown until the real file is downloaded. */
     val thumb: String? = null,
+    /** A photo someone made into a sticker: shown on its own, without a bubble. */
+    val sticker: Boolean = false,
 )
 
 @Serializable

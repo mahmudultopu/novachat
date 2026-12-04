@@ -499,6 +499,17 @@ changed it. In a group, only people who may edit the group info can change it.
   who picked what.
 * Polls and votes are end-to-end encrypted, like messages. Works in groups too.
 
+### Stickers
+
+* Tap the smiley-square button in the message box. The **Nova** tab has
+  NovaChat's own stickers; they're built into the app, so they send instantly
+  and cost almost no data.
+* **My stickers** turns any photo into a sticker (the middle square of it).
+  Tap someone else's photo sticker to add it to yours; long-press one of yours
+  to delete it.
+* Stickers show on their own, without a bubble, and are end-to-end encrypted
+  like everything else.
+
 ### Linked devices
 
 * Use one account on up to 4 more devices, like a tablet or a second phone.
@@ -642,7 +653,8 @@ Following the builder guide, in order:
 13. **Share more**: ~~location~~ (done in 0.23.0, see
     [Share your location](#share-your-location)), ~~contact cards~~ (done in
     0.25.0, see [Share a contact](#share-a-contact)), ~~polls~~ (done in
-    0.26.0, see [Polls](#polls)); stickers next.
+    0.26.0, see [Polls](#polls)), ~~stickers~~ (done in 0.28.0, see
+    [Stickers](#stickers)).
 14. A real **SMS provider** for production sign-up, and deployment.
 15. **Channels** (one-way broadcasts anyone can follow) and **Communities**
     (groups of groups with an announcements channel).
