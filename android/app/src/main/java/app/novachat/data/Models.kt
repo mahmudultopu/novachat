@@ -186,6 +186,8 @@ data class ChatMessage(
     val votes: Map<String, List<Int>> = emptyMap(),
     /** One of the stickers built into NovaChat, such as "nova/thanks". */
     val sticker: String? = null,
+    /** When this message was pinned to the top of the chat; null when it isn't. */
+    val pinnedAtMillis: Long? = null,
 ) {
     val ref: MessageRef get() = MessageRef(senderId, clientId)
 
@@ -348,6 +350,8 @@ data class MessageContent(
     val vote: PollVote? = null,
     /** A sticker built into the app, by ID ("nova/thanks"); stickers made from photos are image attachments. */
     val sticker: String? = null,
+    /** Pins a message to the top of the chat for everyone in it, or unpins it. */
+    val pin: Pin? = null,
     /** Disappearing messages: this message vanishes this many seconds after it was sent. */
     @SerialName("expire_s") val expireSec: Int? = null,
     /** "I set disappearing messages to this many seconds" (0 is off), shown as a line in the chat. */
@@ -355,7 +359,7 @@ data class MessageContent(
 ) {
     val isControl: Boolean
         get() = reaction != null || edit != null || delete != null ||
-            status != null || statusSeen != null || statusDelete != null || call != null || vote != null
+            status != null || statusSeen != null || statusDelete != null || call != null || vote != null || pin != null
 }
 
 /**
@@ -475,6 +479,10 @@ data class MessageRef(
 /** An emoji reaction to [target]; an empty [emoji] takes the reaction back. */
 @Serializable
 data class Reaction(val target: MessageRef, val emoji: String)
+
+/** Pins [target] to the top of the chat, or unpins it when [pinned] is false. */
+@Serializable
+data class Pin(val target: MessageRef, val pinned: Boolean = true)
 
 /** New text for one of the sender's own messages. */
 @Serializable

@@ -78,6 +78,8 @@ internal fun MessageActionsSheet(
     onStar: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    canPin: Boolean = false,
+    onPin: () -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
@@ -112,6 +114,7 @@ internal fun MessageActionsSheet(
                     onStar,
                 )
             }
+            if (canPin) ActionRow(painterResource(R.drawable.ic_pin), if (m.pinnedAtMillis != null) "Unpin" else "Pin", onPin)
             if (canEdit) ActionRow(rememberVectorPainter(Icons.Filled.Edit), "Edit", onEdit)
             ActionRow(rememberVectorPainter(Icons.Filled.Delete), "Delete", onDelete, MaterialTheme.colorScheme.error)
         }
