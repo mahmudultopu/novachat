@@ -510,6 +510,17 @@ changed it. In a group, only people who may edit the group info can change it.
 * Stickers show on their own, without a bubble, and are end-to-end encrypted
   like everything else.
 
+### Channels
+
+* The **Channels** tab lists the channels you run or follow, plus popular ones
+  to follow. Tap the search button to find one by name.
+* Tap the megaphone button to start your own channel. Only you post in it;
+  followers read and react with an emoji. Long-press a post to delete it, and
+  use the ⋮ menu to rename or delete the channel.
+* Channels are for posts meant for everyone, so unlike chats they are **not
+  end-to-end encrypted**. Followers stay private: you see how many follow
+  your channel, never who, and reactions are only counted.
+
 ### Linked devices
 
 * Use one account on up to 4 more devices, like a tablet or a second phone.
@@ -656,5 +667,5 @@ Following the builder guide, in order:
     0.26.0, see [Polls](#polls)), ~~stickers~~ (done in 0.31.0, see
     [Stickers](#stickers)).
 14. A real **SMS provider** for production sign-up, and deployment.
-15. **Channels** (one-way broadcasts anyone can follow) and **Communities**
-    (groups of groups with an announcements channel).
+15. ~~**Channels**~~ (done in 0.32.0, see [Channels](#channels)); next
+    **Communities** (groups of groups with an announcements channel).

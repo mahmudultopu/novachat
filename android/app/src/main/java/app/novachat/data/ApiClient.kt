@@ -203,6 +203,48 @@ class ApiClient(private val http: OkHttpClient) {
         call(session.serverUrl, "GET", "/v1/keys/$userId/$deviceId", session.token, null)
 
     /** Your phone and the devices linked to it. */
+    suspend fun channels(session: Session): List<Channel> =
+        call(session.serverUrl, "GET", "/v1/channels", session.token, null)
+
+    suspend fun searchChannels(session: Session, query: String): List<Channel> =
+        call(session.serverUrl, "GET", "/v1/channels/search", session.token, null, mapOf("q" to query))
+
+    suspend fun channel(session: Session, id: String): Channel =
+        call(session.serverUrl, "GET", "/v1/channels/$id", session.token, null)
+
+    suspend fun createChannel(session: Session, name: String, description: String): Channel =
+        call(session.serverUrl, "POST", "/v1/channels", session.token, buildJsonObject {
+            put("name", name)
+            put("description", description)
+        })
+
+    suspend fun updateChannel(session: Session, id: String, name: String, description: String): Channel =
+        call(session.serverUrl, "PATCH", "/v1/channels/$id", session.token, buildJsonObject {
+            put("name", name)
+            put("description", description)
+        })
+
+    suspend fun deleteChannel(session: Session, id: String) {
+        call<Unit>(session.serverUrl, "DELETE", "/v1/channels/$id", session.token, null)
+    }
+
+    suspend fun followChannel(session: Session, id: String, follow: Boolean): Channel =
+        call(session.serverUrl, if (follow) "PUT" else "DELETE", "/v1/channels/$id/follow", session.token, null)
+
+    suspend fun channelPosts(session: Session, id: String, before: String? = null): List<ChannelPost> =
+        call(session.serverUrl, "GET", "/v1/channels/$id/posts", session.token, null, before?.let { mapOf("before" to it) }.orEmpty())
+
+    suspend fun postToChannel(session: Session, id: String, body: String): ChannelPost =
+        call(session.serverUrl, "POST", "/v1/channels/$id/posts", session.token, buildJsonObject { put("body", body) })
+
+    suspend fun deleteChannelPost(session: Session, id: String, post: String) {
+        call<Unit>(session.serverUrl, "DELETE", "/v1/channels/$id/posts/$post", session.token, null)
+    }
+
+    suspend fun reactToChannelPost(session: Session, id: String, post: String, emoji: String) {
+        call<Unit>(session.serverUrl, "PUT", "/v1/channels/$id/posts/$post/reaction", session.token, buildJsonObject { put("emoji", emoji) })
+    }
+
     suspend fun linkedDevices(session: Session): List<LinkedDevice> =
         call(session.serverUrl, "GET", "/v1/devices", session.token, null)
 

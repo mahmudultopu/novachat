@@ -1129,6 +1129,29 @@ class ChatRepository(
     }
 
     /** Your phone and the devices linked to it. */
+    /** Channels: plain server calls, nothing kept on the phone, since posts aren't private. */
+    val channels = ChannelsApi()
+
+    inner class ChannelsApi {
+        private fun s() = session ?: throw ApiException(0, "signed_out", "Not signed in")
+        suspend fun mine() = api.channels(s())
+        suspend fun search(query: String) = api.searchChannels(s(), query)
+        suspend fun get(id: String) = api.channel(s(), id)
+        suspend fun create(name: String, description: String) = api.createChannel(s(), name, description)
+        suspend fun update(id: String, name: String, description: String) = api.updateChannel(s(), id, name, description)
+        suspend fun delete(id: String) = api.deleteChannel(s(), id)
+        suspend fun follow(id: String, follow: Boolean) = api.followChannel(s(), id, follow)
+        suspend fun posts(id: String, before: String? = null) = api.channelPosts(s(), id, before)
+        suspend fun post(id: String, body: String) = api.postToChannel(s(), id, body)
+        suspend fun deletePost(id: String, post: String) = api.deleteChannelPost(s(), id, post)
+        suspend fun react(id: String, post: String, emoji: String) = api.reactToChannelPost(s(), id, post, emoji)
+
+        /** New posts in channels you run or follow, as they go up. */
+        val newPosts: SharedFlow<ChannelPost> get() = _channelPosts
+    }
+
+    private val _channelPosts = MutableSharedFlow<ChannelPost>(extraBufferCapacity = 16)
+
     suspend fun linkedDevices(): List<LinkedDevice> {
         val s = session ?: throw ApiException(0, "signed_out", "Not signed in")
         return api.linkedDevices(s)
@@ -1596,6 +1619,7 @@ class ChatRepository(
             }
             "message" -> frame.message?.let { applyMessages(listOf(it)) }
             "receipt" -> applyReceipt(frame)
+            "channel_post" -> frame.post?.let { _channelPosts.tryEmit(it) }
             "typing" -> frame.from?.let { from ->
                 typing.update { it + (from to System.currentTimeMillis() + TYPING_MS) }
                 scope.launch {

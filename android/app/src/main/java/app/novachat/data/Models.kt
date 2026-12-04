@@ -85,6 +85,33 @@ data class ServerFrame(
     val error: String? = null,
     val online: Boolean? = null,
     @SerialName("last_seen_at") val lastSeenAt: String? = null,
+    /** "channel_post": a new post in a channel you run or follow. */
+    val post: ChannelPost? = null,
+)
+
+/** A channel: one-way updates anyone can follow. Not end-to-end encrypted, since posts are meant for every follower. */
+@Serializable
+data class Channel(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    val followers: Int = 0,
+    /** You run it. */
+    val mine: Boolean = false,
+    val following: Boolean = false,
+    @SerialName("last_post_at") val lastPostAt: String? = null,
+)
+
+/** A post in a channel, with reaction counts (never names). */
+@Serializable
+data class ChannelPost(
+    val id: String,
+    @SerialName("channel_id") val channelId: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
+    val reactions: Map<String, Int> = emptyMap(),
+    @SerialName("my_reaction") val myReaction: String? = null,
 )
 
 enum class DeliveryStatus { Pending, Sent, Delivered, Read, Failed }

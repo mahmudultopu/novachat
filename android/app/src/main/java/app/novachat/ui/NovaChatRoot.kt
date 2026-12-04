@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.novachat.ui.channels.ChannelScreen
 import app.novachat.ui.groups.GroupInfoScreen
 import app.novachat.ui.groups.JoinGroupDialog
 import app.novachat.ui.groups.NewGroupScreen
@@ -141,7 +142,11 @@ private fun MainNav(inviteLink: String?, onInviteShown: () -> Unit, chatToOpen: 
                 openJoin = { joining = "" },
                 openStatus = { authorId -> nav.navigate("status/$authorId") },
                 openTextStatus = { nav.navigate("status-text") },
+                openChannel = { id -> nav.navigate("channel/$id") },
             )
+        }
+        composable("channel/{channelId}", arguments = listOf(navArgument("channelId") { type = NavType.StringType })) { entry ->
+            ChannelScreen(channelId = entry.arguments?.getString("channelId").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable("status/{authorId}", arguments = listOf(navArgument("authorId") { type = NavType.StringType })) { entry ->
             StatusViewerScreen(

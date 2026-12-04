@@ -9,6 +9,7 @@ import (
 
 	"github.com/mahmudultopu/novachat/server/internal/auth"
 	"github.com/mahmudultopu/novachat/server/internal/calls"
+	"github.com/mahmudultopu/novachat/server/internal/channels"
 	"github.com/mahmudultopu/novachat/server/internal/chat"
 	"github.com/mahmudultopu/novachat/server/internal/config"
 	"github.com/mahmudultopu/novachat/server/internal/devices"
@@ -43,6 +44,7 @@ func NewHandler(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, rdb 
 	keysH.Register(mux)
 	chatH.Register(mux)
 	(&devices.Handlers{Auth: authH, Hub: hub, Redis: rdb}).Register(mux)
+	(&channels.Handlers{DB: pool, Hub: hub, Auth: authH}).Register(mux)
 	(&groups.Handlers{DB: pool, Hub: hub, Auth: authH, APKURL: apkURL}).Register(mux)
 	(&calls.Handlers{Auth: authH, Config: calls.Config{
 		STUNURLs:        cfg.STUNURLs,

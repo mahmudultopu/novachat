@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import app.novachat.R
 import app.novachat.ui.call.CallsScreen
+import app.novachat.ui.channels.ChannelsScreen
 import app.novachat.ui.chats.ChatsScreen
 import app.novachat.ui.settings.SettingsScreen
 import app.novachat.ui.status.StatusScreen
@@ -38,6 +39,7 @@ private data class Tab(val label: String, val icon: @Composable () -> Painter)
 private val tabs = listOf(
     Tab("Chats") { painterResource(R.drawable.ic_chats) },
     Tab("Status") { painterResource(R.drawable.ic_status) },
+    Tab("Channels") { painterResource(R.drawable.ic_channels) },
     Tab("Calls") { rememberVectorPainter(Icons.Filled.Call) },
     Tab("Settings") { rememberVectorPainter(Icons.Filled.Settings) },
 )
@@ -58,6 +60,7 @@ fun HomeScreen(
     openJoin: () -> Unit,
     openStatus: (String) -> Unit,
     openTextStatus: () -> Unit,
+    openChannel: (String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
@@ -91,9 +94,10 @@ fun HomeScreen(
         // A quick fade between tabs instead of a hard cut.
         Crossfade(selected, animationSpec = tween(220), label = "tab") { tab ->
             when (tab) {
-                0 -> ChatsScreen(openChat = openChat, openMessage = openMessage, openNewChat = openNewChat, openNewGroup = openNewGroup, openJoin = openJoin, openStarred = openStarred, openDevices = openDevices, openSettings = { selected = 3 }, modifier = modifier)
+                0 -> ChatsScreen(openChat = openChat, openMessage = openMessage, openNewChat = openNewChat, openNewGroup = openNewGroup, openJoin = openJoin, openStarred = openStarred, openDevices = openDevices, openSettings = { selected = 4 }, modifier = modifier)
                 1 -> StatusScreen(openViewer = openStatus, openTextComposer = openTextStatus, modifier = modifier)
-                2 -> CallsScreen(openChat = openChat, modifier = modifier)
+                2 -> ChannelsScreen(openChannel = openChannel, modifier = modifier)
+                3 -> CallsScreen(openChat = openChat, modifier = modifier)
                 else -> SettingsScreen(openProfile = openProfile, openStarred = openStarred, openPrivacy = openPrivacy, openAppearance = openAppearance, openBackup = openBackup, openDevices = openDevices, modifier = modifier)
             }
         }
