@@ -653,7 +653,7 @@ Following the builder guide, in order:
 13. **Share more**: ~~location~~ (done in 0.23.0, see
     [Share your location](#share-your-location)), ~~contact cards~~ (done in
     0.25.0, see [Share a contact](#share-a-contact)), ~~polls~~ (done in
-    0.26.0, see [Polls](#polls)), ~~stickers~~ (done in 0.28.0, see
+    0.26.0, see [Polls](#polls)), ~~stickers~~ (done in 0.31.0, see
     [Stickers](#stickers)).
 14. A real **SMS provider** for production sign-up, and deployment.
 15. **Channels** (one-way broadcasts anyone can follow) and **Communities**
