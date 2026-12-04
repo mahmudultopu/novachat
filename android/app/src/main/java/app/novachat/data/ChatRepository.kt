@@ -770,6 +770,16 @@ class ChatRepository(
         }
     }
 
+    /** Pins a message to the top of the chat for everyone in it, or unpins it. */
+    fun pin(m: ChatMessage, pinned: Boolean) {
+        if (!canPin(m)) return
+        val at = System.currentTimeMillis()
+        scope.launch {
+            writeLock.withLock { setPin(m.ref, m.peerId, if (pinned) at else null) }
+            sendControl(m.peerId, MessageContent(pin = Pin(m.ref, pinned)))
+        }
+    }
+
     /** Changes the text of one of your own sent messages, on both phones. */
     fun edit(m: ChatMessage, text: String) {
         val me = session?.user?.id ?: return
@@ -905,6 +915,14 @@ class ChatRepository(
         dao.setVotes(target.senderId, target.clientId, if (next.isEmpty()) null else NovaJson.encodeToString(next))
     }
 
+    /** Pins or unpins [target]; a chat keeps only its newest [MAX_PINS] pins. */
+    private suspend fun setPin(target: MessageRef, peerId: String, at: Long?) {
+        dao.setPinned(target.senderId, target.clientId, at)
+        if (at == null) return
+        val pins = dao.pinsIn(peerId).map { MessageRef(it.senderId, it.clientId) to it.pinnedAtMillis }
+        for (old in overflowPins(pins)) dao.setPinned(old.senderId, old.clientId, null)
+    }
+
     private suspend fun removeContent(senderId: String, clientId: String, localPath: String?) {
         dao.markDeleted(senderId, clientId)
         localPath?.let { deleteFile(it) }
@@ -930,12 +948,13 @@ class ChatRepository(
             return
         }
         if (applyStatusControl(from, c, sentAtMillis)) return
-        val ref = c.reaction?.target ?: c.edit?.target ?: c.delete ?: c.vote?.poll ?: return
+        val ref = c.reaction?.target ?: c.edit?.target ?: c.delete ?: c.vote?.poll ?: c.pin?.target ?: return
         val target = dao.message(ref.senderId, ref.clientId) ?: return
         if (target.peerId != peer || target.deleted) return
         when {
             c.reaction != null -> setReaction(ref, from, c.reaction.emoji.take(16))
             c.vote != null -> setVote(ref, from, c.vote.choices.take(MAX_POLL_OPTIONS))
+            c.pin != null -> if (target.control == null && !target.system) setPin(ref, peer, if (c.pin.pinned) sentAtMillis else null)
             c.edit != null -> if (target.senderId == from && target.attachment == null &&
                 sentAtMillis - target.createdAtMillis < EDIT_WINDOW_MS + CLOCK_SLACK_MS
             ) {

@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import app.novachat.data.MessageRef
+import app.novachat.data.canPin
+import app.novachat.data.nextPin
+import app.novachat.data.pinnedOf
 import app.novachat.data.SharedContact
 import app.novachat.data.Attachment
 import app.novachat.data.NovaSticker
@@ -168,6 +171,9 @@ fun ChatScreen(
     var replyTo by remember { mutableStateOf<ChatMessage?>(null) }
     var editing by remember { mutableStateOf<ChatMessage?>(null) }
     var highlighted by remember { mutableStateOf<MessageRef?>(null) }
+    // Pinned messages: a bar under the top bar; each tap jumps to one and moves on to the next.
+    val pins = remember(messages) { pinnedOf(messages) }
+    var pinIndex by remember { mutableIntStateOf(0) }
 
     // Opened from a search result: show that message first, then follow new ones.
     var focusDone by remember { mutableStateOf(focus == null) }
@@ -357,6 +363,12 @@ fun ChatScreen(
             onStar = { repo.setStarred(m, !m.starred); close() },
             onEdit = { editing = m; replyTo = null; draft = m.body; close() },
             onDelete = { deleteFor = m; close() },
+            canPin = canPin(m),
+            onPin = {
+                repo.pin(m, m.pinnedAtMillis == null)
+                pinIndex = 0
+                close()
+            },
         )
     }
     deleteFor?.let { m ->
@@ -562,6 +574,25 @@ fun ChatScreen(
                 .imePadding()
                 .navigationBarsPadding(),
         ) {
+            pins.getOrNull(pinIndex.coerceAtMost(pins.lastIndex.coerceAtLeast(0)))?.let { pinned ->
+                PinnedBar(
+                    text = previewText(pinned),
+                    position = pinIndex.coerceAtMost(pins.lastIndex) + 1,
+                    count = pins.size,
+                    onClick = {
+                        val index = messages.asReversed().indexOfFirst { it.ref == pinned.ref }
+                        pinIndex = nextPin(pinIndex.coerceAtMost(pins.lastIndex), pins.size)
+                        if (index >= 0) {
+                            scope.launch {
+                                listState.animateScrollToItem(index)
+                                highlighted = pinned.ref
+                                delay(1_500)
+                                highlighted = null
+                            }
+                        }
+                    },
+                )
+            }
             LazyColumn(
                 state = listState,
                 reverseLayout = true,
@@ -1033,6 +1064,25 @@ private fun MessageComposer(
                     1 -> Icon(Icons.AutoMirrored.Filled.Send, "Send")
                     else -> Icon(painterResource(R.drawable.ic_mic), "Record voice message")
                 }
+            }
+        }
+    }
+}
+
+/** The pinned message bar: "📌 text", with "2 of 3" when there's more than one pin. */
+@Composable
+private fun PinnedBar(text: String, position: Int, count: Int, onClick: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_pin), "Pinned message", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (count > 1) "Pinned message $position of $count" else "Pinned message",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

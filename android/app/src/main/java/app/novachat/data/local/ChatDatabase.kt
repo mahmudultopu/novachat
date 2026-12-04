@@ -95,6 +95,8 @@ data class MessageEntity(
     val votes: String? = null,
     /** A built-in sticker's ID. */
     val sticker: String? = null,
+    /** When this message was pinned to the top of its chat; null when it isn't pinned. */
+    val pinnedAtMillis: Long? = null,
 ) {
     fun toChatMessage() = ChatMessage(
         clientId = clientId,
@@ -124,8 +126,12 @@ data class MessageEntity(
         poll = poll?.let { runCatching { NovaJson.decodeFromString<Poll>(it) }.getOrNull() },
         votes = votes?.let { runCatching { NovaJson.decodeFromString<Map<String, List<Int>>>(it) }.getOrNull() }.orEmpty(),
         sticker = sticker,
+        pinnedAtMillis = pinnedAtMillis,
     )
 }
+
+/** A pinned message's key and when it was pinned. */
+data class PinRow(val senderId: String, val clientId: String, val pinnedAtMillis: Long)
 
 @Entity(tableName = "users")
 @Serializable
@@ -347,7 +353,7 @@ abstract class ChatDao {
     abstract suspend fun setLocalPath(senderId: String, clientId: String, path: String)
 
     /** A view-once photo or video was opened: forget the file and its key. */
-    @Query("UPDATE messages SET attachment = :attachment, localPath = NULL, starred = 0 WHERE senderId = :senderId AND clientId = :clientId")
+    @Query("UPDATE messages SET attachment = :attachment, localPath = NULL, starred = 0, pinnedAtMillis = NULL WHERE senderId = :senderId AND clientId = :clientId")
     abstract suspend fun wipeViewOnce(senderId: String, clientId: String, attachment: String)
 
     /** Call offers to [peerId] that never reached the server. */
@@ -377,6 +383,12 @@ abstract class ChatDao {
     @Query("UPDATE messages SET votes = :votes WHERE senderId = :senderId AND clientId = :clientId")
     abstract suspend fun setVotes(senderId: String, clientId: String, votes: String?)
 
+    @Query("UPDATE messages SET pinnedAtMillis = :at WHERE senderId = :senderId AND clientId = :clientId AND deleted = 0")
+    abstract suspend fun setPinned(senderId: String, clientId: String, at: Long?)
+
+    @Query("SELECT senderId, clientId, pinnedAtMillis FROM messages WHERE peerId = :peerId AND pinnedAtMillis IS NOT NULL")
+    abstract suspend fun pinsIn(peerId: String): List<PinRow>
+
     @Query("UPDATE messages SET reactions = :reactions WHERE senderId = :senderId AND clientId = :clientId")
     abstract suspend fun setReactions(senderId: String, clientId: String, reactions: String?)
 
@@ -386,7 +398,7 @@ abstract class ChatDao {
     /** Deleted for everyone: keeps a placeholder bubble, drops the content. */
     @Query(
         """UPDATE messages SET deleted = 1, body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL, sticker = NULL,
-           reactions = NULL, starred = 0, replyTo = NULL, editedAtMillis = NULL
+           reactions = NULL, starred = 0, pinnedAtMillis = NULL, replyTo = NULL, editedAtMillis = NULL
            WHERE senderId = :senderId AND clientId = :clientId""",
     )
     abstract suspend fun markDeleted(senderId: String, clientId: String)
@@ -556,7 +568,7 @@ abstract class ChatDao {
      */
     @Query(
         """UPDATE messages SET body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL, sticker = NULL, replyTo = NULL, reactions = NULL,
-           callLog = NULL, starred = 0, control = '{}', expiresAtMillis = NULL
+           callLog = NULL, starred = 0, pinnedAtMillis = NULL, control = '{}', expiresAtMillis = NULL
            WHERE senderId = :senderId AND clientId = :clientId""",
     )
     abstract suspend fun wipeExpired(senderId: String, clientId: String)
@@ -651,7 +663,7 @@ abstract class ChatDao {
  */
 @Database(
     entities = [MessageEntity::class, UserEntity::class, MetaEntity::class, SessionEntity::class, PreKeyEntity::class, GroupEntity::class, StatusEntity::class, ChatPrefsEntity::class, ContactEntity::class],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -785,9 +797,16 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        /** 15 -> 16: pinned messages. */
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `pinnedAtMillis` INTEGER")
+            }
+        }
+
         fun open(context: Context): ChatDatabase =
             Room.databaseBuilder(context, ChatDatabase::class.java, "novachat.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .build()
     }
 }

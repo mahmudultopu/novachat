@@ -542,6 +542,15 @@ changed it. In a group, only people who may edit the group info can change it.
 * View-once messages can't be forwarded or starred, and you can't reopen one
   you sent.
 
+### Pinned messages
+
+* Long-press a message and tap **Pin**. It shows in a bar at the top of the
+  chat for everyone in it. Tap the bar to jump to the message; with more than
+  one pin, each tap moves to the next.
+* A chat keeps up to 3 pins; pinning a 4th unpins the oldest. Long-press a
+  pinned message and tap **Unpin** to remove it.
+* Pins travel end-to-end encrypted, like reactions.
+
 ### Linked devices
 
 * Use one account on up to 4 more devices, like a tablet or a second phone.
@@ -691,4 +700,4 @@ Following the builder guide, in order:
 15. ~~**Channels**~~ (done in 0.32.0, see [Channels](#channels)),
     ~~**Communities**~~ (done in 0.33.0, see [Communities](#communities)).
 16. **Extras**: ~~view once~~ (done in 0.34.0, see [View once](#view-once)),
-    pinned messages, @mentions, text formatting, chat filters, chat lock.
+    ~~pinned messages~~ (done in 0.35.0, see [Pinned messages](#pinned-messages)), @mentions, text formatting, chat filters, chat lock.
