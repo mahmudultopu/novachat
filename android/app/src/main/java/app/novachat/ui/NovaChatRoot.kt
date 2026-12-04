@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.novachat.ui.channels.ChannelScreen
+import app.novachat.ui.communities.CommunitiesScreen
+import app.novachat.ui.communities.CommunityScreen
 import app.novachat.ui.groups.GroupInfoScreen
 import app.novachat.ui.groups.JoinGroupDialog
 import app.novachat.ui.groups.NewGroupScreen
@@ -143,6 +145,17 @@ private fun MainNav(inviteLink: String?, onInviteShown: () -> Unit, chatToOpen: 
                 openStatus = { authorId -> nav.navigate("status/$authorId") },
                 openTextStatus = { nav.navigate("status-text") },
                 openChannel = { id -> nav.navigate("channel/$id") },
+                openCommunities = { nav.navigate("communities") },
+            )
+        }
+        composable("communities") {
+            CommunitiesScreen(onBack = { nav.popBackStack() }, openCommunity = { id -> nav.navigate("community/$id") })
+        }
+        composable("community/{communityId}", arguments = listOf(navArgument("communityId") { type = NavType.StringType })) { entry ->
+            CommunityScreen(
+                communityId = entry.arguments?.getString("communityId").orEmpty(),
+                onBack = { nav.popBackStack() },
+                openChat = { id -> nav.navigate("chat/$id") },
             )
         }
         composable("channel/{channelId}", arguments = listOf(navArgument("channelId") { type = NavType.StringType })) { entry ->

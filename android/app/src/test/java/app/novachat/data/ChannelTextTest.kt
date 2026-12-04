@@ -43,3 +43,21 @@ class ChannelTextTest {
         assertNull(back.myReaction)
     }
 }
+
+class CommunityTextTest {
+    @Test
+    fun summariesReadWell() {
+        val c = Community("1", "School", members = 1, groups = listOf(CommunityGroup("g", "Parents")))
+        assertEquals("1 group · 1 member", communitySummary(c))
+        assertEquals("0 groups · 0 members", communitySummary(Community("2", "Empty")))
+        assertEquals("Give the community a name", communityNameProblem(""))
+        assertNull(communityNameProblem("School"))
+    }
+
+    @Test
+    fun newAnnouncementsGoOnTopOnce() {
+        val a = Announcement("1", "c", "old", "2026-12-01T10:00:00Z")
+        val b = Announcement("2", "c", "new", "2026-12-02T10:00:00Z")
+        assertEquals(listOf("2", "1"), withAnnouncement(withAnnouncement(listOf(a), b), b).map { it.id })
+    }
+}

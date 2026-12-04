@@ -43,3 +43,21 @@ fun reacted(post: ChannelPost, emoji: String): ChannelPost {
 const val MAX_CHANNEL_NAME = 60
 const val MAX_CHANNEL_DESCRIPTION = 500
 const val MAX_CHANNEL_POST = 4000
+
+/** What's wrong with a community name, or null when it's fine. */
+fun communityNameProblem(name: String): String? = when {
+    name.isBlank() -> "Give the community a name"
+    name.trim().length > MAX_CHANNEL_NAME -> "Names can be at most $MAX_CHANNEL_NAME characters"
+    else -> null
+}
+
+/** "3 groups · 120 members", for the communities list. */
+fun communitySummary(c: Community): String {
+    val groups = if (c.groups.size == 1) "1 group" else "${c.groups.size} groups"
+    val members = if (c.members == 1) "1 member" else "${c.members} members"
+    return "$groups · $members"
+}
+
+/** Adds an announcement to a list kept newest first, without showing it twice. */
+fun withAnnouncement(list: List<Announcement>, a: Announcement): List<Announcement> =
+    (listOf(a) + list.filter { it.id != a.id }).sortedByDescending { isoMillis(it.createdAt) }

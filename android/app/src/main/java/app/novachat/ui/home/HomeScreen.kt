@@ -61,6 +61,7 @@ fun HomeScreen(
     openStatus: (String) -> Unit,
     openTextStatus: () -> Unit,
     openChannel: (String) -> Unit,
+    openCommunities: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
@@ -94,7 +95,7 @@ fun HomeScreen(
         // A quick fade between tabs instead of a hard cut.
         Crossfade(selected, animationSpec = tween(220), label = "tab") { tab ->
             when (tab) {
-                0 -> ChatsScreen(openChat = openChat, openMessage = openMessage, openNewChat = openNewChat, openNewGroup = openNewGroup, openJoin = openJoin, openStarred = openStarred, openDevices = openDevices, openSettings = { selected = 4 }, modifier = modifier)
+                0 -> ChatsScreen(openChat = openChat, openMessage = openMessage, openNewChat = openNewChat, openNewGroup = openNewGroup, openJoin = openJoin, openStarred = openStarred, openDevices = openDevices, openSettings = { selected = 4 }, modifier = modifier, openCommunities = openCommunities)
                 1 -> StatusScreen(openViewer = openStatus, openTextComposer = openTextStatus, modifier = modifier)
                 2 -> ChannelsScreen(openChannel = openChannel, modifier = modifier)
                 3 -> CallsScreen(openChat = openChat, modifier = modifier)

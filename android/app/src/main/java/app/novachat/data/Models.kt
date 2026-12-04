@@ -87,6 +87,38 @@ data class ServerFrame(
     @SerialName("last_seen_at") val lastSeenAt: String? = null,
     /** "channel_post": a new post in a channel you run or follow. */
     val post: ChannelPost? = null,
+    /** "community_announcement": a new announcement in a community you're in. */
+    val announcement: Announcement? = null,
+)
+
+/** Related groups under one name, with announcements for everyone in them. */
+@Serializable
+data class Community(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    /** You run it: you announce and choose its groups. */
+    val mine: Boolean = false,
+    val members: Int = 0,
+    val groups: List<CommunityGroup> = emptyList(),
+)
+
+@Serializable
+data class CommunityGroup(
+    val id: String,
+    val name: String,
+    val members: Int = 0,
+    /** You're in this group, so it's in your chats. */
+    val joined: Boolean = false,
+)
+
+@Serializable
+data class Announcement(
+    val id: String,
+    @SerialName("community_id") val communityId: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
 )
 
 /** A channel: one-way updates anyone can follow. Not end-to-end encrypted, since posts are meant for every follower. */

@@ -245,6 +245,38 @@ class ApiClient(private val http: OkHttpClient) {
         call<Unit>(session.serverUrl, "PUT", "/v1/channels/$id/posts/$post/reaction", session.token, buildJsonObject { put("emoji", emoji) })
     }
 
+    suspend fun communities(session: Session): List<Community> =
+        call(session.serverUrl, "GET", "/v1/communities", session.token, null)
+
+    suspend fun community(session: Session, id: String): Community =
+        call(session.serverUrl, "GET", "/v1/communities/$id", session.token, null)
+
+    suspend fun createCommunity(session: Session, name: String, description: String, groups: List<String>): Community =
+        call(session.serverUrl, "POST", "/v1/communities", session.token, buildJsonObject {
+            put("name", name)
+            put("description", description)
+            put("groups", JsonArray(groups.map { JsonPrimitive(it) }))
+        })
+
+    suspend fun updateCommunity(session: Session, id: String, name: String, description: String): Community =
+        call(session.serverUrl, "PATCH", "/v1/communities/$id", session.token, buildJsonObject {
+            put("name", name)
+            put("description", description)
+        })
+
+    suspend fun deleteCommunity(session: Session, id: String) {
+        call<Unit>(session.serverUrl, "DELETE", "/v1/communities/$id", session.token, null)
+    }
+
+    suspend fun setCommunityGroup(session: Session, id: String, group: String, inCommunity: Boolean): Community =
+        call(session.serverUrl, if (inCommunity) "PUT" else "DELETE", "/v1/communities/$id/groups/$group", session.token, null)
+
+    suspend fun announcements(session: Session, id: String, before: String? = null): List<Announcement> =
+        call(session.serverUrl, "GET", "/v1/communities/$id/announcements", session.token, null, before?.let { mapOf("before" to it) }.orEmpty())
+
+    suspend fun announce(session: Session, id: String, body: String): Announcement =
+        call(session.serverUrl, "POST", "/v1/communities/$id/announcements", session.token, buildJsonObject { put("body", body) })
+
     suspend fun linkedDevices(session: Session): List<LinkedDevice> =
         call(session.serverUrl, "GET", "/v1/devices", session.token, null)
 

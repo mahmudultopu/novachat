@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -1152,6 +1153,32 @@ class ChatRepository(
 
     private val _channelPosts = MutableSharedFlow<ChannelPost>(extraBufferCapacity = 16)
 
+    /** Communities: server calls like channels; the groups in them are ordinary encrypted groups. */
+    val communities = CommunitiesApi()
+
+    inner class CommunitiesApi {
+        private fun s() = session ?: throw ApiException(0, "signed_out", "Not signed in")
+        suspend fun mine() = api.communities(s())
+        suspend fun get(id: String) = api.community(s(), id)
+        suspend fun create(name: String, description: String, groups: List<String>) = api.createCommunity(s(), name, description, groups)
+        suspend fun update(id: String, name: String, description: String) = api.updateCommunity(s(), id, name, description)
+        suspend fun delete(id: String) = api.deleteCommunity(s(), id)
+        suspend fun addGroup(id: String, group: String) = api.setCommunityGroup(s(), id, group, true)
+        suspend fun removeGroup(id: String, group: String) = api.setCommunityGroup(s(), id, group, false)
+        suspend fun announcements(id: String, before: String? = null) = api.announcements(s(), id, before)
+        suspend fun announce(id: String, body: String) = api.announce(s(), id, body)
+
+        /** Groups you're an admin of that could join a community. */
+        suspend fun groupsIRun(): List<Group> {
+            val me = s().user.id
+            return groups.first().values.filter { g -> !g.left && g.members.any { it.userId == me && it.isAdmin } }.sortedBy { it.name }
+        }
+
+        val newAnnouncements: SharedFlow<Announcement> get() = _announcements
+    }
+
+    private val _announcements = MutableSharedFlow<Announcement>(extraBufferCapacity = 16)
+
     suspend fun linkedDevices(): List<LinkedDevice> {
         val s = session ?: throw ApiException(0, "signed_out", "Not signed in")
         return api.linkedDevices(s)
@@ -1620,6 +1647,7 @@ class ChatRepository(
             "message" -> frame.message?.let { applyMessages(listOf(it)) }
             "receipt" -> applyReceipt(frame)
             "channel_post" -> frame.post?.let { _channelPosts.tryEmit(it) }
+            "community_announcement" -> frame.announcement?.let { _announcements.tryEmit(it) }
             "typing" -> frame.from?.let { from ->
                 typing.update { it + (from to System.currentTimeMillis() + TYPING_MS) }
                 scope.launch {
