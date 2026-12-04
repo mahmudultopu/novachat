@@ -521,6 +521,17 @@ changed it. In a group, only people who may edit the group info can change it.
   end-to-end encrypted**. Followers stay private: you see how many follow
   your channel, never who, and reactions are only counted.
 
+### Communities
+
+* Open **⋮ → Communities** on the Chats screen. A community brings related
+  groups together, like a school's class groups, under one name.
+* Start one and pick groups you're an admin of (add more later with **+**).
+  Everyone in those groups is in the community.
+* The owner's **announcements** reach everyone in the community. Tap a group
+  you're in to open its chat. The group chats stay end-to-end encrypted;
+  announcements, like channel posts, are stored on the server for members.
+* Deleting a community leaves its groups as ordinary groups.
+
 ### Linked devices
 
 * Use one account on up to 4 more devices, like a tablet or a second phone.
@@ -667,5 +678,5 @@ Following the builder guide, in order:
     0.26.0, see [Polls](#polls)), ~~stickers~~ (done in 0.31.0, see
     [Stickers](#stickers)).
 14. A real **SMS provider** for production sign-up, and deployment.
-15. ~~**Channels**~~ (done in 0.32.0, see [Channels](#channels)); next
-    **Communities** (groups of groups with an announcements channel).
+15. ~~**Channels**~~ (done in 0.32.0, see [Channels](#channels)),
+    ~~**Communities**~~ (done in 0.33.0, see [Communities](#communities)).

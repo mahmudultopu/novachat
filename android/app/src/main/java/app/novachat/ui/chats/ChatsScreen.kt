@@ -111,6 +111,7 @@ fun ChatsScreen(
     openDevices: () -> Unit,
     openSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    openCommunities: () -> Unit = {},
 ) {
     val container = appContainer()
     val conversations by container.chats.conversations.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -184,6 +185,7 @@ fun ChatsScreen(
                             listOf(
                                 "New group" to openNewGroup,
                                 "Join a group" to openJoin,
+                                "Communities" to openCommunities,
                                 "Linked devices" to openDevices,
                                 "Starred messages" to openStarred,
                                 "Settings" to openSettings,
