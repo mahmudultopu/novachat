@@ -9,6 +9,7 @@ import android.widget.Toast
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -36,6 +37,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +62,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.novachat.R
+import app.novachat.SessionState
 import app.novachat.data.Attachment
 import app.novachat.data.AttachmentKind
 import app.novachat.data.contactLabel
@@ -77,6 +80,10 @@ fun AttachmentView(m: ChatMessage, a: Attachment, fg: Color, player: VoicePlayer
     val repo = appContainer().chats
     val downloading by repo.downloading.collectAsStateWithLifecycle()
     val busy = m.clientId in downloading
+    if (a.viewOnce) {
+        ViewOnceView(m, a, fg, busy)
+        return
+    }
     // Photos and voice notes are small, so they download as soon as they are shown.
     LaunchedEffect(m.clientId, m.localPath, a.id) {
         if (m.localPath == null && (a.kind == AttachmentKind.image || a.kind == AttachmentKind.voice)) repo.download(m)
@@ -135,6 +142,64 @@ private fun VisualMedia(m: ChatMessage, a: Attachment, busy: Boolean, onDownload
     val path = m.localPath
     if (open && path != null) {
         if (video) VideoViewer(path) { open = false } else PhotoViewer(path) { open = false }
+    }
+}
+
+/**
+ * A view-once photo or video: a pill instead of a preview. The person it
+ * was sent to opens it once, with screenshots blocked, and then it's gone.
+ * The sender can't open it again either.
+ */
+@Composable
+private fun ViewOnceView(m: ChatMessage, a: Attachment, fg: Color, busy: Boolean) {
+    val repo = appContainer().chats
+    val session by appContainer().session.collectAsStateWithLifecycle()
+    val mine = m.senderId == (session as? SessionState.SignedIn)?.session?.user?.id
+    var open by remember { mutableStateOf(false) }
+    val video = a.kind == AttachmentKind.video
+    // Download as soon as it's tapped, then open it.
+    var wanted by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted, m.localPath) { if (wanted && m.localPath != null) { open = true; wanted = false } }
+    val label = when {
+        a.opened -> "Opened"
+        mine -> if (video) "View once video" else "View once photo"
+        busy || wanted -> "Opening…"
+        else -> if (video) "Video · tap to view once" else "Photo · tap to view once"
+    }
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(enabled = !mine && !a.opened && !busy) {
+                if (m.localPath != null) open = true else { wanted = true; repo.download(m) }
+            }
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).border(2.dp, fg.copy(alpha = if (a.opened) 0.35f else 0.9f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (busy || wanted) CircularProgressIndicator(color = fg, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            else Text("1", color = fg.copy(alpha = if (a.opened) 0.5f else 1f), style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = fg.copy(alpha = if (a.opened) 0.65f else 1f), style = MaterialTheme.typography.bodyMedium)
+    }
+    val path = m.localPath
+    if (open && path != null) {
+        SecureWindow()
+        val close = { open = false; repo.closeViewOnce(m) }
+        if (video) VideoViewer(path, close) else PhotoViewer(path, close)
+    }
+}
+
+/** Blocks screenshots and screen recording while a view-once photo or video is showing. */
+@Composable
+private fun SecureWindow() {
+    val activity = LocalContext.current as? android.app.Activity ?: return
+    DisposableEffect(Unit) {
+        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }
 
@@ -307,8 +372,8 @@ fun previewText(m: ChatMessage): String {
     m.sticker?.let { return stickerLabel(it) }
     val a = m.attachment ?: return m.body
     val label = when (a.kind) {
-        AttachmentKind.image -> if (a.sticker) "Sticker" else "Photo"
-        AttachmentKind.video -> "Video"
+        AttachmentKind.image -> if (a.sticker) "Sticker" else if (a.viewOnce) "View once photo" else "Photo"
+        AttachmentKind.video -> if (a.viewOnce) "View once video" else "Video"
         AttachmentKind.voice -> "Voice message" + (a.durationMs?.let { " (${formatDuration(it)})" } ?: "")
         AttachmentKind.file -> a.name ?: "Document"
     }

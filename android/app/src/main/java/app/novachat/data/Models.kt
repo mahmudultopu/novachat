@@ -504,6 +504,10 @@ data class Attachment(
     val thumb: String? = null,
     /** A photo someone made into a sticker: shown on its own, without a bubble. */
     val sticker: Boolean = false,
+    /** A photo or video that can be opened once, then is gone from the phone. */
+    @SerialName("view_once") val viewOnce: Boolean = false,
+    /** Set on this phone once a view-once photo or video has been opened; its key is wiped too. */
+    val opened: Boolean = false,
 )
 
 @Serializable

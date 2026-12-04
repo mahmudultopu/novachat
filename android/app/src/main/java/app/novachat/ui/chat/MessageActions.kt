@@ -103,8 +103,9 @@ internal fun MessageActionsSheet(
             val content = !m.deleted && !m.undecryptable
             if (!m.deleted) ActionRow(painterResource(R.drawable.ic_reply), "Reply", onReply)
             if (content && m.body.isNotEmpty()) ActionRow(painterResource(R.drawable.ic_copy), "Copy text", onCopy)
-            if (content) ActionRow(painterResource(R.drawable.ic_forward), "Forward", onForward)
-            if (!m.deleted) {
+            val viewOnce = m.attachment?.viewOnce == true
+            if (content && !viewOnce) ActionRow(painterResource(R.drawable.ic_forward), "Forward", onForward)
+            if (!m.deleted && !viewOnce) {
                 ActionRow(
                     if (m.starred) painterResource(R.drawable.ic_star_outline) else rememberVectorPainter(Icons.Filled.Star),
                     if (m.starred) "Unstar" else "Star",

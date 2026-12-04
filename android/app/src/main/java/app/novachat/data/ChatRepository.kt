@@ -823,7 +823,7 @@ class ChatRepository(
      */
     fun forward(m: ChatMessage, peerIds: Collection<String>) {
         val s = session ?: return
-        if (m.deleted || m.undecryptable) return
+        if (m.deleted || m.undecryptable || m.attachment?.viewOnce == true) return
         scope.launch {
             for (peerId in peerIds) {
                 val path = m.localPath?.let { src ->
@@ -971,8 +971,8 @@ class ChatRepository(
             m.sticker != null -> stickerLabel(m.sticker)
             a == null -> m.body
             else -> when (a.kind) {
-                AttachmentKind.image -> if (a.sticker) stickerLabel(null) else "📷 Photo"
-                AttachmentKind.video -> "🎥 Video"
+                AttachmentKind.image -> if (a.sticker) stickerLabel(null) else if (a.viewOnce) "📷 View once photo" else "📷 Photo"
+                AttachmentKind.video -> if (a.viewOnce) "🎥 View once video" else "🎥 Video"
                 AttachmentKind.voice -> "🎤 Voice message"
                 AttachmentKind.file -> "📄 " + (a.name ?: "Document")
             } + if (m.body.isNotBlank()) " · " + m.body else ""
@@ -1029,6 +1029,17 @@ class ChatRepository(
             return true
         }
         return false
+    }
+
+    /** A view-once photo or video was just closed: delete it and its key, so it can't be opened again. */
+    fun closeViewOnce(m: ChatMessage) {
+        val a = m.attachment?.takeIf { it.viewOnce } ?: return
+        scope.launch {
+            writeLock.withLock {
+                dao.wipeViewOnce(m.senderId, m.clientId, NovaJson.encodeToString(a.copy(id = null, key = null, digest = null, thumb = null, opened = true)))
+            }
+            m.localPath?.let { deleteFile(it) }
+        }
     }
 
     /** Fetches and decrypts a received attachment into app storage. */

@@ -256,6 +256,16 @@ fun ChatScreen(
             }
         }
     }
+    // View once: the same photo/video flow, flagged so the receiver can open it a single time.
+    val pickViewOnce = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            sendPrepared {
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val p = if (mime.startsWith("video/")) repo.media.prepareVideo(uri) else repo.media.preparePhoto(uri)
+                PreparedMedia(p.file, p.attachment.copy(viewOnce = true))
+            }
+        }
+    }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = cameraUri
         if (ok && u != null) sendPrepared { repo.media.preparePhoto(Uri.parse(u)) }
@@ -468,6 +478,10 @@ fun ChatScreen(
                 AttachOption(R.drawable.ic_poll, "Poll", Color(0xFFD9583D)) {
                     showAttach = false
                     creatingPoll = true
+                }
+                AttachOption(R.drawable.ic_view_once, "View once", Color(0xFF7A5AF5)) {
+                    showAttach = false
+                    pickViewOnce.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                 }
             }
         }

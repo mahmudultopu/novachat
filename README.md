@@ -532,6 +532,16 @@ changed it. In a group, only people who may edit the group info can change it.
   announcements, like channel posts, are stored on the server for members.
 * Deleting a community leaves its groups as ordinary groups.
 
+### View once
+
+* In a chat, tap the paperclip and choose **View once**, then pick a photo or
+  video. It's sent end-to-end encrypted like any other photo.
+* The person you sent it to sees a "1" bubble. They can open it a single time,
+  with screenshots and screen recording blocked. When they close it, the file
+  and its key are wiped from their phone and the bubble says "Opened".
+* View-once messages can't be forwarded or starred, and you can't reopen one
+  you sent.
+
 ### Linked devices
 
 * Use one account on up to 4 more devices, like a tablet or a second phone.
@@ -680,3 +690,5 @@ Following the builder guide, in order:
 14. A real **SMS provider** for production sign-up, and deployment.
 15. ~~**Channels**~~ (done in 0.32.0, see [Channels](#channels)),
     ~~**Communities**~~ (done in 0.33.0, see [Communities](#communities)).
+16. **Extras**: ~~view once~~ (done in 0.34.0, see [View once](#view-once)),
+    pinned messages, @mentions, text formatting, chat filters, chat lock.
