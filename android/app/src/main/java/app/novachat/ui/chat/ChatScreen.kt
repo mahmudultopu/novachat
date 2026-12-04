@@ -15,6 +15,14 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import app.novachat.data.MessageRef
 import app.novachat.data.SharedContact
+import app.novachat.data.Attachment
+import app.novachat.data.NovaSticker
+import app.novachat.data.novaSticker
+import app.novachat.data.stickerLabel
+import android.graphics.Bitmap
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.novachat.data.reachableNumber
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -264,6 +272,24 @@ fun ChatScreen(
         if (result.values.any { it }) sharingLocation = true else toast("NovaChat needs location access to share where you are")
     }
     var creatingPoll by remember { mutableStateOf(false) }
+    var showStickers by remember { mutableStateOf(false) }
+    var myStickers by remember { mutableStateOf(emptyList<File>()) }
+    LaunchedEffect(showStickers) {
+        if (showStickers) myStickers = withContext(Dispatchers.IO) { repo.media.myStickers() }
+    }
+    val pickStickerPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    repo.media.makeSticker(uri)
+                    myStickers = withContext(Dispatchers.IO) { repo.media.myStickers() }
+                    showStickers = true
+                } catch (e: MediaException) {
+                    toast(e.message ?: "Couldn't make that sticker")
+                }
+            }
+        }
+    }
     var pickedContact by remember { mutableStateOf<SharedContact?>(null) }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
         if (uri != null) {
@@ -352,6 +378,33 @@ fun ChatScreen(
                 replyTo = null
             },
         )
+    }
+
+    if (showStickers) {
+        ModalBottomSheet(onDismissRequest = { showStickers = false }) {
+            StickerPicker(
+                mine = myStickers,
+                onNova = { s ->
+                    showStickers = false
+                    repo.sendSticker(peerId, s.id, replyTo = replyTo?.ref)
+                    replyTo = null
+                },
+                onMine = { f ->
+                    showStickers = false
+                    sendPrepared { repo.media.prepareSticker(f) }
+                },
+                onCreate = {
+                    showStickers = false
+                    pickStickerPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onDelete = { f ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { f.delete() }
+                        myStickers = withContext(Dispatchers.IO) { repo.media.myStickers() }
+                    }
+                },
+            )
+        }
     }
 
     if (creatingPoll) {
@@ -615,6 +668,7 @@ fun ChatScreen(
                     },
                     recordingMs = if (recording) recordMs else null,
                     onAttach = { showAttach = true },
+                    onStickers = { showStickers = true },
                     onMic = {
                         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                         if (granted) startRecording() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -671,7 +725,11 @@ private fun Bubble(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         // My bubbles get the accent's gradient sheen; a highlighted one falls back to a flat tint.
         val sheen = if (mine && !highlighted) colors.mineBrush else null
-        Surface(
+        val novaArt = m.sticker?.let(::novaSticker)
+        val photoSticker = m.attachment?.takeIf { it.sticker && it.kind == AttachmentKind.image }
+        if (!m.deleted && !m.undecryptable && (novaArt != null || photoSticker != null)) {
+            StickerMessage(m, mine, sender, quote, novaArt, photoSticker, highlighted, onRetry, onLongPress, onQuoteClick)
+        } else Surface(
             color = if (sheen != null) Color.Transparent else bg,
             shape = shape,
             shadowElevation = if (mine) 0.dp else 1.dp,
@@ -741,7 +799,8 @@ private fun Bubble(
                         Text(m.body, color = fg, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 6.dp))
                     }
                 } else {
-                    Text(m.body, color = fg, style = MaterialTheme.typography.bodyLarge)
+                    // A sticker this version doesn't have reads as a word, not an empty bubble.
+                    Text(if (m.sticker != null) stickerLabel(m.sticker) else m.body, color = fg, style = MaterialTheme.typography.bodyLarge)
                 }
                 Row(
                     Modifier.align(Alignment.End).padding(end = if (visual) 4.dp else 0.dp, top = 2.dp),
@@ -771,6 +830,101 @@ private fun Bubble(
     }
 }
 
+/** A sticker stands on its own, without a bubble, with the time in a small pill under it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StickerMessage(
+    m: ChatMessage,
+    mine: Boolean,
+    sender: String?,
+    quote: Pair<String, String>?,
+    nova: NovaSticker?,
+    photo: Attachment?,
+    highlighted: Boolean,
+    onRetry: () -> Unit,
+    onLongPress: () -> Unit,
+    onQuoteClick: () -> Unit,
+) {
+    val colors = LocalBubbleColors.current
+    val repo = appContainer().chats
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var keeping by remember { mutableStateOf(false) }
+    if (photo != null) {
+        LaunchedEffect(m.clientId, m.localPath, photo.id) { if (m.localPath == null) repo.download(m) }
+    }
+    val image by produceState<Bitmap?>(null, m.localPath, photo?.thumb) {
+        value = m.localPath?.let { repo.media.loadPreview(it, false, 512) } ?: photo?.thumb?.let(repo.media::decodeThumb)
+    }
+    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        if (sender != null) {
+            Text(sender, color = nameColor(m.senderId), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        if (quote != null) {
+            ReplyQuote(
+                quote.first,
+                quote.second,
+                accent = MaterialTheme.colorScheme.primary,
+                fg = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(min = 140.dp, max = 240.dp).padding(vertical = 4.dp),
+                onClick = onQuoteClick,
+            )
+        }
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(if (highlighted) MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f) else Color.Transparent)
+                .combinedClickable(
+                    onClick = {
+                        when {
+                            m.status == DeliveryStatus.Failed -> onRetry()
+                            photo != null && !mine && m.localPath != null -> keeping = true
+                        }
+                    },
+                    onLongClick = onLongPress,
+                )
+                .padding(10.dp),
+        ) {
+            if (nova != null) NovaStickerArt(nova, 130.dp) else PhotoStickerArt(image, 150.dp)
+        }
+        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                val fg = MaterialTheme.colorScheme.onSurfaceVariant
+                if (m.status == DeliveryStatus.Failed) {
+                    Text("Not sent · tap to retry  ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+                if (m.starred) {
+                    Icon(Icons.Filled.Star, "Starred", Modifier.size(12.dp), tint = fg)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(formatTime(m.createdAtMillis), style = MaterialTheme.typography.labelSmall, color = fg)
+                if (mine) {
+                    Spacer(Modifier.width(4.dp))
+                    StatusTicks(m.status, tint = fg, readTint = colors.readTick, size = 15.dp)
+                }
+            }
+        }
+    }
+    if (keeping) {
+        AlertDialog(
+            onDismissRequest = { keeping = false },
+            title = { Text("Add to My stickers?") },
+            text = { Text("You can then send this sticker from the sticker picker.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    keeping = false
+                    val path = m.localPath ?: return@TextButton
+                    scope.launch {
+                        runCatching { repo.media.keepSticker(path) }
+                        Toast.makeText(context, "Added to My stickers", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { keeping = false }) { Text("Cancel") } },
+        )
+    }
+}
+
 @Composable
 private fun MessageComposer(
     text: String,
@@ -779,6 +933,7 @@ private fun MessageComposer(
     onSend: () -> Unit,
     recordingMs: Long?,
     onAttach: () -> Unit,
+    onStickers: () -> Unit,
     onMic: () -> Unit,
     onCancelRecording: () -> Unit,
     onSendRecording: () -> Unit,
@@ -825,6 +980,11 @@ private fun MessageComposer(
                         ),
                         modifier = Modifier.weight(1f),
                     )
+                    if (!editing && text.isEmpty()) {
+                        IconButton(onClick = onStickers, modifier = Modifier.padding(bottom = 2.dp)) {
+                            Icon(painterResource(R.drawable.ic_sticker), "Stickers", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

@@ -626,6 +626,27 @@ class ChatRepository(
         scope.launch { queue(msg) }
     }
 
+    /** Sends one of the built-in stickers. */
+    fun sendSticker(peerId: String, id: String, replyTo: MessageRef? = null) {
+        val s = session ?: return
+        if (novaSticker(id) == null) return
+        val msg = MessageEntity(
+            senderId = s.user.id,
+            clientId = UUID.randomUUID().toString(),
+            id = null,
+            recipientId = peerId,
+            peerId = peerId,
+            body = "",
+            createdAtMillis = System.currentTimeMillis(),
+            deliveredAt = null,
+            readAt = null,
+            failed = false,
+            replyTo = replyTo?.let { NovaJson.encodeToString(it) },
+            sticker = id,
+        )
+        scope.launch { queue(msg) }
+    }
+
     /** Asks a question with options people in the chat can vote on. */
     fun sendPoll(peerId: String, poll: Poll) {
         val s = session ?: return
@@ -827,6 +848,7 @@ class ChatRepository(
                     location = m.location?.let { NovaJson.encodeToString(it) },
                     contact = m.contact?.let { NovaJson.encodeToString(it) },
                     poll = m.poll?.let { NovaJson.encodeToString(it) },
+                    sticker = m.sticker,
                     forwarded = true,
                 )
                 scope.launch { queue(msg) }
@@ -835,7 +857,7 @@ class ChatRepository(
     }
 
     fun canEdit(m: ChatMessage, me: String?): Boolean =
-        m.senderId == me && m.id != null && !m.deleted && m.attachment == null && m.location == null && m.contact == null && m.poll == null &&
+        m.senderId == me && m.id != null && !m.deleted && m.attachment == null && m.location == null && m.contact == null && m.poll == null && m.sticker == null &&
             System.currentTimeMillis() - m.createdAtMillis < EDIT_WINDOW_MS
 
     fun canDeleteForEveryone(m: ChatMessage, me: String?): Boolean =
@@ -945,9 +967,10 @@ class ChatRepository(
             place != null -> locationLabel(place)
             card != null -> contactLabel(card)
             poll != null -> pollLabel(poll)
+            m.sticker != null -> stickerLabel(m.sticker)
             a == null -> m.body
             else -> when (a.kind) {
-                AttachmentKind.image -> "📷 Photo"
+                AttachmentKind.image -> if (a.sticker) stickerLabel(null) else "📷 Photo"
                 AttachmentKind.video -> "🎥 Video"
                 AttachmentKind.voice -> "🎤 Voice message"
                 AttachmentKind.file -> "📄 " + (a.name ?: "Document")
@@ -1279,6 +1302,7 @@ class ChatRepository(
                                 location = msg.location?.let { NovaJson.decodeFromString<SharedLocation>(it) },
                                 contact = msg.contact?.let { NovaJson.decodeFromString<SharedContact>(it) },
                                 poll = msg.poll?.let { NovaJson.decodeFromString<Poll>(it) },
+                                sticker = msg.sticker,
                                 expireSec = msg.expireSec(),
                                 timerSec = msg.timerSec(),
                             ),
@@ -1385,6 +1409,7 @@ class ChatRepository(
                 location = root.location?.let { NovaJson.decodeFromString<SharedLocation>(it) },
                 contact = root.contact?.let { NovaJson.decodeFromString<SharedContact>(it) },
                 poll = root.poll?.let { NovaJson.decodeFromString<Poll>(it) },
+                sticker = root.sticker,
             )
             fanOut(groupId, content, parent = root.clientId)
         } finally {
@@ -1766,6 +1791,7 @@ class ChatRepository(
                                     location = content.location?.takeIf(::isValidPlace)?.let { NovaJson.encodeToString(it.copy(name = it.name?.take(MAX_PLACE_NAME))) },
                                     contact = content.contact?.let(::cleanContact)?.let { NovaJson.encodeToString(it) },
                                     poll = content.poll?.let(::cleanPoll)?.let { NovaJson.encodeToString(it) },
+                                    sticker = content.sticker?.takeIf(::isValidStickerId),
                                     expiresAtMillis = expiry(base, content),
                                 ),
                             )
@@ -1788,6 +1814,7 @@ class ChatRepository(
                             location = content.location?.takeIf(::isValidPlace)?.let { NovaJson.encodeToString(it.copy(name = it.name?.take(MAX_PLACE_NAME))) },
                             contact = content.contact?.let(::cleanContact)?.let { NovaJson.encodeToString(it) },
                             poll = content.poll?.let(::cleanPoll)?.let { NovaJson.encodeToString(it) },
+                            sticker = content.sticker?.takeIf(::isValidStickerId),
                             // An answered call is nothing new to read: don't count it as unread.
                             readAt = if (content.callLog?.missed == false) base.readAt ?: dto.createdAt else base.readAt,
                             expiresAtMillis = expiry(base, content),

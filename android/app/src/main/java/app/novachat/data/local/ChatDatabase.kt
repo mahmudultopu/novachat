@@ -93,6 +93,8 @@ data class MessageEntity(
     /** A poll: [Poll] as JSON, and its votes as a map of user ID to option indexes. */
     val poll: String? = null,
     val votes: String? = null,
+    /** A built-in sticker's ID. */
+    val sticker: String? = null,
 ) {
     fun toChatMessage() = ChatMessage(
         clientId = clientId,
@@ -121,6 +123,7 @@ data class MessageEntity(
         contact = contact?.let { runCatching { NovaJson.decodeFromString<SharedContact>(it) }.getOrNull() },
         poll = poll?.let { runCatching { NovaJson.decodeFromString<Poll>(it) }.getOrNull() },
         votes = votes?.let { runCatching { NovaJson.decodeFromString<Map<String, List<Int>>>(it) }.getOrNull() }.orEmpty(),
+        sticker = sticker,
     )
 }
 
@@ -378,7 +381,7 @@ abstract class ChatDao {
 
     /** Deleted for everyone: keeps a placeholder bubble, drops the content. */
     @Query(
-        """UPDATE messages SET deleted = 1, body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL,
+        """UPDATE messages SET deleted = 1, body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL, sticker = NULL,
            reactions = NULL, starred = 0, replyTo = NULL, editedAtMillis = NULL
            WHERE senderId = :senderId AND clientId = :clientId""",
     )
@@ -548,7 +551,7 @@ abstract class ChatDao {
      * with the server never fetches it again.
      */
     @Query(
-        """UPDATE messages SET body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL, replyTo = NULL, reactions = NULL,
+        """UPDATE messages SET body = '', attachment = NULL, localPath = NULL, location = NULL, contact = NULL, poll = NULL, votes = NULL, sticker = NULL, replyTo = NULL, reactions = NULL,
            callLog = NULL, starred = 0, control = '{}', expiresAtMillis = NULL
            WHERE senderId = :senderId AND clientId = :clientId""",
     )
@@ -644,7 +647,7 @@ abstract class ChatDao {
  */
 @Database(
     entities = [MessageEntity::class, UserEntity::class, MetaEntity::class, SessionEntity::class, PreKeyEntity::class, GroupEntity::class, StatusEntity::class, ChatPrefsEntity::class, ContactEntity::class],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -771,9 +774,16 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        /** 14 -> 15: stickers. */
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `sticker` TEXT")
+            }
+        }
+
         fun open(context: Context): ChatDatabase =
             Room.databaseBuilder(context, ChatDatabase::class.java, "novachat.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                 .build()
     }
 }
