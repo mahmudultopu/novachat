@@ -346,6 +346,10 @@ abstract class ChatDao {
     @Query("UPDATE messages SET localPath = :path WHERE senderId = :senderId AND clientId = :clientId")
     abstract suspend fun setLocalPath(senderId: String, clientId: String, path: String)
 
+    /** A view-once photo or video was opened: forget the file and its key. */
+    @Query("UPDATE messages SET attachment = :attachment, localPath = NULL, starred = 0 WHERE senderId = :senderId AND clientId = :clientId")
+    abstract suspend fun wipeViewOnce(senderId: String, clientId: String, attachment: String)
+
     /** Call offers to [peerId] that never reached the server. */
     @Query(
         """DELETE FROM messages WHERE senderId = :me AND peerId = :peerId AND id IS NULL
